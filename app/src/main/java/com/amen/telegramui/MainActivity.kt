@@ -9,15 +9,27 @@ import android.provider.Settings
 import android.widget.*
 class MainActivity: Activity() {
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState) }
- override fun onResume(){ super.onResume(); render() }
+ private var page="home"
+ override fun onResume(){ super.onResume(); show(page) }
+ override fun onBackPressed(){if(page!="home")show("home") else super.onBackPressed()}
+ private fun show(target:String){page=target;if(target=="diagnostics")diagnostics() else render()}
+ private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+ private fun header(parent:LinearLayout,title:String){
+ val bar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(8),dp(12),dp(8))}
+ if(page!="home")bar.addView(Button(this).apply{text="‹";textSize=26f;contentDescription="Назад";setOnClickListener{show("home")}},LinearLayout.LayoutParams(dp(52),dp(52)))
+ bar.addView(TextView(this).apply{text=title;textSize=21f;setPadding(dp(12),0,0,0)},LinearLayout.LayoutParams(0,dp(52),1f))
+ parent.addView(bar)
+ }
  private fun open(action:String, data:Uri?=null){
  try { startActivity(Intent(action).apply{if(data!=null)this.data=data}) }
  catch(e:Exception){ startActivity(Intent(Settings.ACTION_SETTINGS)) }
  }
  private fun diagnostics(){
+ page="diagnostics"
  val p=getSharedPreferences("ui",MODE_PRIVATE)
  val report=TextView(this).apply{text="Сканирование…";setTextIsSelectable(true)}
  val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+ header(box,"Диагностика Telegram")
  box.addView(ScrollView(this).apply{addView(report)},LinearLayout.LayoutParams(-1,0,1f))
  fun action(t:String,f:()->Unit){box.addView(Button(this).apply{text=t;setOnClickListener{f()}})}
  action("Сканировать панель в Telegram (30 секунд)"){
@@ -28,7 +40,7 @@ class MainActivity: Activity() {
  action("Копировать отчёт"){getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Telegram diagnostics",report.text))}
  action("Обновить отчёт"){diagnostics()}
  action("Очистить снимок панели"){p.edit().remove("scan_result").remove("scan_until").apply();diagnostics()}
- action("Назад"){render()}
+
  setContentView(box)
  Thread{
  val out=StringBuilder()
@@ -66,15 +78,25 @@ class MainActivity: Activity() {
  }
  private fun render(){
  val p=getSharedPreferences("ui",MODE_PRIVATE)
- val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32)}
+ val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(16))}
  val scroll=ScrollView(this).apply{addView(layout)}
  fun label(t:String){layout.addView(TextView(this).apply{text=t;textSize=16f})}
  fun button(t:String, action:()->Unit){layout.addView(Button(this).apply{text=t;setOnClickListener{action()}})}
  val component=ComponentName(this,PanelService::class.java)
  val enabled=Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(":").any{ComponentName.unflattenFromString(it)==component}
  val battery=getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
- label("Amen Telegram UI "+packageManager.getPackageInfo(packageName,0).versionName)
- label(if(p.getBoolean("setup_done",false)) "Настройки" else "Первоначальная настройка")
+ header(layout,when(page){"panel"->"Настройка панели";"startup"->"Автозапуск и разрешения";"about"->"О приложении";else->"Amen Telegram UI"})
+ if(page=="home"){
+ label(if(enabled)"Служба подключена" else "Служба отключена")
+ if(!p.getBoolean("setup_done",false))label("Для начала настройте разрешения и выберите вкладку.")
+ button("Настройка панели  ›"){show("panel")}
+ button("Автозапуск и разрешения  ›"){show("startup")}
+ button("Диагностика Telegram  ›"){show("diagnostics")}
+ button("О приложении  ›"){show("about")}
+ setContentView(scroll);return
+ }
+ if(page=="about"){label("Версия "+packageManager.getPackageInfo(packageName,0).versionName);label("Локальная диагностика. Без сетевых разрешений.");setContentView(scroll);return}
+ if(page=="startup"){
  label("1. Специальные возможности: "+if(enabled)"Включены" else "Не включены")
  button("Открыть специальные возможности"){open(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
  label("2. Оптимизация батареи: "+if(battery)"Исключено из оптимизации" else "Проверьте ограничения")
@@ -83,7 +105,9 @@ class MainActivity: Activity() {
  label("3. Samsung: Батарея → Ограничения фонового использования → Никогда не спящие приложения. Добавьте Amen Telegram UI. Этот список нельзя проверить автоматически.")
  button("Открыть настройки телефона"){open(Settings.ACTION_SETTINGS)}
  layout.addView(CheckBox(this).apply{text="Проверил ограничения фоновой работы";isChecked=p.getBoolean("background_checked",false);setOnCheckedChangeListener{_,v->p.edit().putBoolean("background_checked",v).apply()}})
- label("4. Выберите замену новостей")
+ }
+ if(page=="panel"){
+ label("Выберите замену новостей")
  val modes=listOf("money","contacts","original")
  val group=RadioGroup(this)
  listOf("Деньги","Контакты","Оригинал").forEachIndexed{i,t->group.addView(RadioButton(this).apply{id=100+i;text=t})}
@@ -91,11 +115,11 @@ class MainActivity: Activity() {
  group.setOnCheckedChangeListener{_,id->if(id in 100..102)p.edit().putString("mode",modes[id-100]).apply()}
  layout.addView(group)
  layout.addView(Switch(this).apply{text="Включить замену вкладки";isChecked=p.getBoolean("enabled",false);setOnCheckedChangeListener{_,v->p.edit().putBoolean("enabled",v).apply()}})
- button("Завершить настройку"){
- if(!enabled){Toast.makeText(this,"Сначала включите службу",Toast.LENGTH_LONG).show();return@button}
- p.edit().putBoolean("setup_done",true).putBoolean("enabled",true).apply();render()
  }
- button("Диагностика Telegram"){diagnostics()}
+ if(page=="startup")button("Завершить настройку"){
+ if(!enabled){Toast.makeText(this,"Сначала включите службу",Toast.LENGTH_LONG).show();return@button}
+ p.edit().putBoolean("setup_done",true).putBoolean("enabled",true).apply();show("panel")
+ }
  setContentView(scroll)
  }
 }
