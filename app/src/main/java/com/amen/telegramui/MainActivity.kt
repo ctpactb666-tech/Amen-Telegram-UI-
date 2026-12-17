@@ -26,6 +26,8 @@ class MainActivity: Activity() {
  if(intent!=null)startActivity(intent) else Toast.makeText(this,"Telegram не найден",Toast.LENGTH_SHORT).show()
  }
  action("Копировать отчёт"){getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Telegram diagnostics",report.text))}
+ action("Обновить отчёт"){diagnostics()}
+ action("Очистить снимок панели"){p.edit().remove("scan_result").remove("scan_until").apply();diagnostics()}
  action("Назад"){render()}
  setContentView(box)
  Thread{
@@ -38,6 +40,14 @@ class MainActivity: Activity() {
  val intents=listOf(Intent(Intent.ACTION_VIEW,Uri.parse("tg://settings")),Intent(Intent.ACTION_VIEW,Uri.parse("tg://contacts")))
  intents.forEach{intent->intent.setPackage(pkg);out.appendLine("Intent "+intent.data+": "+(packageManager.resolveActivity(intent,0)?.activityInfo?.name ?: "not resolved"))}
  info.activities?.forEach{a->out.appendLine("Activity: "+a.name+" exported="+a.exported+" permission="+a.permission)}
+ val res=packageManager.getResourcesForApplication(pkg)
+ out.appendLine("Named drawable candidates:")
+ for(name in listOf("menu_contacts","menu_wallet","menu_money","menu_calls","menu_saved","tabs_news","tabs_contacts","tab_news","tab_contacts","msg_contacts","msg_wallet","msg_money","msg_calls","msg_saved","menu_news")){
+ for(type in listOf("drawable","mipmap","raw")){
+ val id=res.getIdentifier(name,type,pkg)
+ if(id!=0)out.appendLine(res.getResourceName(id)+" id=0x"+id.toString(16))
+ }
+ }
  val app=packageManager.getApplicationInfo(pkg,0)
  for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
  java.util.zip.ZipFile(path).use{zip->
