@@ -24,6 +24,7 @@ class MainActivity: Activity() {
  try { startActivity(Intent(action).apply{if(data!=null)this.data=data}) }
  catch(e:Exception){ startActivity(Intent(Settings.ACTION_SETTINGS)) }
  }
+ private val shortcuts=listOf("Деньги" to "tg://ton","Контакты" to "tg://contacts","Настройки" to "tg://settings","Устройства" to "tg://settings/devices","Папки чатов" to "tg://settings/folders","Оформление" to "tg://settings/themes","Конфиденциальность" to "tg://settings/privacy","Звонки" to "tg://calllog")
  private fun launchTelegram(uri:String){
  val p=getSharedPreferences("ui",MODE_PRIVATE)
  p.edit().putBoolean("enabled",false).putString("last_intent_test",uri).apply()
@@ -37,7 +38,7 @@ class MainActivity: Activity() {
  header(layout,"Прямые переходы")
  layout.addView(TextView(this).apply{text="Наложение отключено. Для восстановления включите замену вкладки в настройках панели."})
  layout.addView(TextView(this).apply{text="Экспериментальные ссылки. После каждого запуска проверьте, какой экран реально открылся, и вернитесь сюда."})
- for((title,uri) in listOf("Деньги" to "tg://ton","Контакты" to "tg://contacts","Настройки" to "tg://settings","Устройства" to "tg://settings/devices","Папки чатов" to "tg://settings/folders","Оформление" to "tg://settings/themes","Конфиденциальность" to "tg://settings/privacy","Звонки" to "tg://calllog")){
+ for((title,uri) in shortcuts){
  layout.addView(Button(this).apply{text=title;setOnClickListener{
  launchTelegram(uri)
  }})
@@ -113,7 +114,15 @@ class MainActivity: Activity() {
  if(!p.getBoolean("setup_done",false))label("Для начала настройте разрешения и выберите вкладку.")
  button("Настройка панели  ›"){show("panel")}
  button("Автозапуск и разрешения  ›"){show("startup")}
- button("Деньги — открыть Telegram"){launchTelegram("tg://ton")}
+ val selected=shortcuts.firstOrNull{it.second==p.getString("primary_shortcut",null)}
+ if(selected!=null)button(selected.first+" — открыть Telegram"){launchTelegram(selected.second)}
+ button("Выбрать основную функцию"){
+ val choices=listOf("Не выбрана")+shortcuts.map{it.first}
+ android.app.AlertDialog.Builder(this).setTitle("Основная функция").setSingleChoiceItems(choices.toTypedArray(),if(selected==null)0 else shortcuts.indexOf(selected)+1){dialog,index->
+ p.edit().apply{if(index==0)remove("primary_shortcut") else putString("primary_shortcut",shortcuts[index-1].second)}.apply()
+ dialog.dismiss();render()
+ }.setNegativeButton("Отмена",null).show()
+ }
  button("Прямое управление Telegram  ›"){show("intents")}
  button("Диагностика Telegram  ›"){show("diagnostics")}
  button("О приложении  ›"){show("about")}
