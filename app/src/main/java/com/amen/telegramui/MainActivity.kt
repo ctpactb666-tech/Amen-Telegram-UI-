@@ -32,9 +32,9 @@ class MainActivity: Activity() {
  val out=StringBuilder()
  for(pkg in listOf("org.telegram.messenger","org.telegram.messenger.web")){
  try{
- val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
- out.appendLine("Package: "+pkg).appendLine("Version: "+info.versionName+" / "+info.longVersionCode)
- info.signingInfo?.apkContentsSigners?.forEach{sig->out.appendLine("SHA256: "+java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){ "%02x".format(it.toInt() and 255) })}
+ val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or (if(android.os.Build.VERSION.SDK_INT>=28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES))
+ out.appendLine("Package: "+pkg).appendLine("Version: "+info.versionName+" / "+(if(android.os.Build.VERSION.SDK_INT>=28) info.longVersionCode else info.versionCode.toLong()))
+ (if(android.os.Build.VERSION.SDK_INT>=28) info.signingInfo?.apkContentsSigners else info.signatures)?.forEach{sig->out.appendLine("SHA256: "+java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){ "%02x".format(it.toInt() and 255) })}
  info.activities?.forEach{a->out.appendLine("Activity: "+a.name+" exported="+a.exported+" permission="+a.permission)}
  val app=packageManager.getApplicationInfo(pkg,0)
  for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
