@@ -42,7 +42,27 @@ class PanelService: AccessibilityService() {
  }
  private fun click(n:AccessibilityNodeInfo?):Boolean { var t=n; while(t!=null && !t.isClickable)t=t.parent; return t?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true }
  private fun refresh(){
- if(!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("enabled",false)){clear();return}
+ val prefs=getSharedPreferences("ui",MODE_PRIVATE)
+ if(prefs.getLong("scan_until",0)>android.os.SystemClock.elapsedRealtime()){
+ val root=rootInActiveWindow
+ if(root?.packageName?.toString() in packages){
+ val nodes=names.map{find(root!!,it)}
+ if(nodes.all{it!=null}){
+ val screen=Rect().apply{root!!.getBoundsInScreen(this)}
+ val result=buildString{
+ appendLine("Screen: "+screen+" density="+resources.displayMetrics.density)
+ nodes.forEachIndexed{i,n->
+ appendLine(names[i].first())
+ var t=n
+ repeat(4){val v=t ?: return@repeat;val b=Rect();v.getBoundsInScreen(b);appendLine("  "+v.className+" "+b+" id="+v.viewIdResourceName+" clickable="+v.isClickable);t=v.parent}
+ }
+ }
+ prefs.edit().putString("scan_result",result).putLong("scan_until",0).apply()
+ }
+ }
+ clear();return
+ }
+ if(!prefs.getBoolean("enabled",false)){clear();return}
  val root=rootInActiveWindow ?: run {clear();return}
  if(root.packageName?.toString() !in packages){clear();return}
  if(pending.isNotEmpty()){
