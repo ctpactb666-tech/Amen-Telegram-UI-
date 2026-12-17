@@ -27,11 +27,13 @@ class MainActivity: Activity() {
  private fun intentTests(){
  val p=getSharedPreferences("ui",MODE_PRIVATE)
  val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(16))}
+ p.edit().putBoolean("enabled",false).apply()
  header(layout,"Прямые переходы")
+ layout.addView(TextView(this).apply{text="Наложение отключено. Для восстановления включите замену вкладки в настройках панели."})
  layout.addView(TextView(this).apply{text="Экспериментальные ссылки. После каждого запуска проверьте, какой экран реально открылся, и вернитесь сюда."})
  for((title,uri) in listOf("Настройки" to "tg://settings","Контакты" to "tg://contacts","Деньги (гипотеза)" to "tg://settings/wallet")){
  layout.addView(Button(this).apply{text=title;setOnClickListener{
- val intent=Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setPackage("org.telegram.messenger")
+ val intent=Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setComponent(ComponentName("org.telegram.messenger","org.telegram.ui.LaunchActivity"))
  p.edit().putString("last_intent_test",uri).apply()
  try{startActivity(intent)}catch(e:Exception){Toast.makeText(this@MainActivity,"Не удалось открыть: "+e.javaClass.simpleName,Toast.LENGTH_LONG).show()}
  }})
@@ -107,6 +109,7 @@ class MainActivity: Activity() {
  if(!p.getBoolean("setup_done",false))label("Для начала настройте разрешения и выберите вкладку.")
  button("Настройка панели  ›"){show("panel")}
  button("Автозапуск и разрешения  ›"){show("startup")}
+ button("Прямое управление Telegram  ›"){show("intents")}
  button("Диагностика Telegram  ›"){show("diagnostics")}
  button("О приложении  ›"){show("about")}
  setContentView(scroll);return
