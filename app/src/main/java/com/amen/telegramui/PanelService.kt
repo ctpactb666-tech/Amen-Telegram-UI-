@@ -34,10 +34,14 @@ class PanelService: AccessibilityService() {
  override fun onInterrupt(){ clear() }
  override fun onDestroy(){ handler.removeCallbacks(tick); handler.removeCallbacks(immediate); clear(); super.onDestroy() }
  private fun clear(){ quickMenu?.dismiss();quickMenu=null;panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel=null; lastBounds=null }
- private fun find(root:AccessibilityNodeInfo, labels:Set<String>):AccessibilityNodeInfo? {
+ private fun find(root:AccessibilityNodeInfo, labels:Set<String>, bottomOnly:Boolean=false):AccessibilityNodeInfo? {
+ val screen=Rect().apply{root.getBoundsInScreen(this)}
  val q=java.util.ArrayDeque<AccessibilityNodeInfo>(); q.add(root); var count=0
  while(q.isNotEmpty() && count++<1500){ val n=q.removeFirst()
- if(n.isVisibleToUser && (n.text?.toString() in labels || n.contentDescription?.toString() in labels)) return n
+ if(n.isVisibleToUser && (n.text?.toString() in labels || n.contentDescription?.toString() in labels)) {
+ val b=Rect().apply{n.getBoundsInScreen(this)}
+ if(!b.isEmpty && screen.contains(b) && (!bottomOnly || b.centerY()>screen.top+screen.height()*0.7))return n
+ }
  for(i in 0 until n.childCount) n.getChild(i)?.let{q.add(it)}
  }; return null
  }
@@ -47,7 +51,7 @@ class PanelService: AccessibilityService() {
  if(prefs.getLong("scan_until",0)>android.os.SystemClock.elapsedRealtime()){
  val root=rootInActiveWindow
  if(root?.packageName?.toString() in packages){
- val nodes=names.map{find(root!!,it)}
+ val nodes=names.map{find(root!!,it,true)}
  if(nodes.all{it!=null}){
  val screen=Rect().apply{root!!.getBoundsInScreen(this)}
  val result=buildString{
@@ -72,7 +76,7 @@ class PanelService: AccessibilityService() {
  }
  val mode=getSharedPreferences("ui",MODE_PRIVATE).getString("mode","money") ?: "money"
  if(mode=="original"){clear();return}
- val nodes=names.map { find(root,it) }
+ val nodes=names.map { find(root,it,true) }
  if(nodes.any{it==null}){clear();return}
  val rects=nodes.map { Rect().apply{it!!.getBoundsInScreen(this)} }
  val screen=Rect().apply{root.getBoundsInScreen(this)}
@@ -100,7 +104,7 @@ class PanelService: AccessibilityService() {
  if(current?.packageName?.toString() in packages){
  val target=if(mode=="money")setOf("Деньги","Money") else setOf("Контакты","Contacts")
  if(!click(find(current!!,target))){
- if(click(find(current,names[2]))){pending=mode;pendingUntil=android.os.SystemClock.uptimeMillis()+3500;clear()}
+ if(click(find(current,names[2],true))){pending=mode;pendingUntil=android.os.SystemClock.uptimeMillis()+3500;clear()}
  else Toast.makeText(this@PanelService,"Раздел не найден",Toast.LENGTH_SHORT).show()
  }
  }
