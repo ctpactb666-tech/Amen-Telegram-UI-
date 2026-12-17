@@ -11,18 +11,33 @@ class MainActivity: Activity() {
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState) }
  private var page="home"
  override fun onResume(){ super.onResume(); show(page) }
- override fun onBackPressed(){if(page!="home")show("home") else super.onBackPressed()}
- private fun show(target:String){page=target;if(target=="diagnostics")diagnostics() else render()}
+ override fun onBackPressed(){if(page=="intents")show("diagnostics") else if(page!="home")show("home") else super.onBackPressed()}
+ private fun show(target:String){page=target;if(target=="diagnostics")diagnostics() else if(target=="intents")intentTests() else render()}
  private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
  private fun header(parent:LinearLayout,title:String){
  val bar=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(8),dp(12),dp(8))}
- if(page!="home")bar.addView(Button(this).apply{text="‹";textSize=26f;contentDescription="Назад";setOnClickListener{show("home")}},LinearLayout.LayoutParams(dp(52),dp(52)))
+ if(page!="home")bar.addView(Button(this).apply{text="‹";textSize=26f;contentDescription="Назад";setOnClickListener{show(if(page=="intents")"diagnostics" else "home")}},LinearLayout.LayoutParams(dp(52),dp(52)))
  bar.addView(TextView(this).apply{text=title;textSize=21f;setPadding(dp(12),0,0,0)},LinearLayout.LayoutParams(0,dp(52),1f))
  parent.addView(bar)
  }
  private fun open(action:String, data:Uri?=null){
  try { startActivity(Intent(action).apply{if(data!=null)this.data=data}) }
  catch(e:Exception){ startActivity(Intent(Settings.ACTION_SETTINGS)) }
+ }
+ private fun intentTests(){
+ val p=getSharedPreferences("ui",MODE_PRIVATE)
+ val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(16))}
+ header(layout,"Прямые переходы")
+ layout.addView(TextView(this).apply{text="Экспериментальные ссылки. После каждого запуска проверьте, какой экран реально открылся, и вернитесь сюда."})
+ for((title,uri) in listOf("Настройки" to "tg://settings","Контакты" to "tg://contacts","Деньги (гипотеза)" to "tg://settings/wallet")){
+ layout.addView(Button(this).apply{text=title;setOnClickListener{
+ val intent=Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setPackage("org.telegram.messenger")
+ p.edit().putString("last_intent_test",uri).apply()
+ try{startActivity(intent)}catch(e:Exception){Toast.makeText(this@MainActivity,"Не удалось открыть: "+e.javaClass.simpleName,Toast.LENGTH_LONG).show()}
+ }})
+ }
+ layout.addView(TextView(this).apply{text="Последняя команда: "+p.getString("last_intent_test","Нет")})
+ setContentView(ScrollView(this).apply{addView(layout)})
  }
  private fun diagnostics(){
  page="diagnostics"
@@ -37,6 +52,7 @@ class MainActivity: Activity() {
  val intent=listOf("org.telegram.messenger","org.telegram.messenger.web").firstNotNullOfOrNull{packageManager.getLaunchIntentForPackage(it)}
  if(intent!=null)startActivity(intent) else Toast.makeText(this,"Telegram не найден",Toast.LENGTH_SHORT).show()
  }
+ action("Проверить прямые переходы"){show("intents")}
  action("Копировать отчёт"){getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Telegram diagnostics",report.text))}
  action("Обновить отчёт"){diagnostics()}
  action("Очистить снимок панели"){p.edit().remove("scan_result").remove("scan_until").apply();diagnostics()}
