@@ -14,6 +14,43 @@ class MainActivity: Activity() {
  try { startActivity(Intent(action).apply{if(data!=null)this.data=data}) }
  catch(e:Exception){ startActivity(Intent(Settings.ACTION_SETTINGS)) }
  }
+ private fun diagnostics(){
+ val p=getSharedPreferences("ui",MODE_PRIVATE)
+ val report=TextView(this).apply{text="Сканирование…";setTextIsSelectable(true)}
+ val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+ box.addView(ScrollView(this).apply{addView(report)},LinearLayout.LayoutParams(-1,0,1f))
+ fun action(t:String,f:()->Unit){box.addView(Button(this).apply{text=t;setOnClickListener{f()}})}
+ action("Сканировать панель в Telegram (30 секунд)"){
+ p.edit().putLong("scan_until",android.os.SystemClock.elapsedRealtime()+30000).remove("scan_result").apply()
+ val intent=listOf("org.telegram.messenger","org.telegram.messenger.web").firstNotNullOfOrNull{packageManager.getLaunchIntentForPackage(it)}
+ if(intent!=null)startActivity(intent) else Toast.makeText(this,"Telegram не найден",Toast.LENGTH_SHORT).show()
+ }
+ action("Копировать отчёт"){getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Telegram diagnostics",report.text))}
+ action("Назад"){render()}
+ setContentView(box)
+ Thread{
+ val out=StringBuilder()
+ for(pkg in listOf("org.telegram.messenger","org.telegram.messenger.web")){
+ try{
+ val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+ out.appendLine("Package: "+pkg).appendLine("Version: "+info.versionName+" / "+info.longVersionCode)
+ info.signingInfo?.apkContentsSigners?.forEach{sig->out.appendLine("SHA256: "+java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){ "%02x".format(it.toInt() and 255) })}
+ info.activities?.forEach{a->out.appendLine("Activity: "+a.name+" exported="+a.exported+" permission="+a.permission)}
+ val app=packageManager.getApplicationInfo(pkg,0)
+ for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
+ java.util.zip.ZipFile(path).use{zip->
+ out.appendLine("APK: "+java.io.File(path).name)
+ val entries=zip.entries();var count=0
+ while(entries.hasMoreElements() && count<300){val n=entries.nextElement().name
+ if(n.startsWith("res/") && listOf("news","contact","money","wallet","tab_").any{n.contains(it,true)}){out.appendLine(n);count++}}
+ }
+ }
+ }catch(e:Exception){out.appendLine(pkg+": "+e.javaClass.simpleName)}
+ }
+ out.appendLine("UI: "+p.getString("scan_result","Нет снимка. Запустите сканирование панели и вернитесь."))
+ runOnUiThread{report.text=out.toString()}
+ }.start()
+ }
  private fun render(){
  val p=getSharedPreferences("ui",MODE_PRIVATE)
  val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32)}
@@ -23,7 +60,7 @@ class MainActivity: Activity() {
  val component=ComponentName(this,PanelService::class.java)
  val enabled=Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(":").any{ComponentName.unflattenFromString(it)==component}
  val battery=getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
- label("Amen Telegram UI 0.1.4")
+ label("Amen Telegram UI 0.1.5")
  label(if(p.getBoolean("setup_done",false)) "Настройки" else "Первоначальная настройка")
  label("1. Специальные возможности: "+if(enabled)"Включены" else "Не включены")
  button("Открыть специальные возможности"){open(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
@@ -45,6 +82,7 @@ class MainActivity: Activity() {
  if(!enabled){Toast.makeText(this,"Сначала включите службу",Toast.LENGTH_LONG).show();return@button}
  p.edit().putBoolean("setup_done",true).putBoolean("enabled",true).apply();render()
  }
+ button("Диагностика Telegram"){diagnostics()}
  setContentView(scroll)
  }
 }
