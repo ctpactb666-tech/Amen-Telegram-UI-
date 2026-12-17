@@ -51,7 +51,7 @@ class MainActivity: Activity() {
  val app=packageManager.getApplicationInfo(pkg,0)
  for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
  java.util.zip.ZipFile(path).use{zip->
- out.appendLine("APK: "+java.io.File(path).name+" bytes="+java.io.File(path).length)
+ out.appendLine("APK: "+java.io.File(path).name+" bytes="+java.io.File(path).length())
  val entries=zip.entries();var count=0
  while(entries.hasMoreElements() && count<300){val n=entries.nextElement().name
  if(n.startsWith("res/") && listOf("news","contact","money","wallet","tab_").any{n.contains(it,true)}){out.appendLine(n);count++}}
