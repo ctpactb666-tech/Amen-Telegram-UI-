@@ -79,23 +79,23 @@ class PanelService: AccessibilityService() {
  if(rects.any{it.isEmpty || it.centerY()<screen.top+screen.height()*0.7} || rects.zipWithNext().any{(a,b)->a.centerX()>=b.centerX()} || rects.any{kotlin.math.abs(it.centerY()-rects[0].centerY())>48}){clear();return}
  val density=resources.displayMetrics.density
  val bounds=Rect(rects.first())
- val step=rects[1].centerX()-rects[0].centerX()
- bounds.left=(rects[0].centerX()-step/2).coerceAtLeast(screen.left)
- bounds.right=(rects[0].centerX()+step/2).coerceAtMost(screen.right)
- val first=nodes[0]!!
- var parent=first.parent
- while(parent!=null){val b=Rect().apply{parent!!.getBoundsInScreen(this)}
- if(b.width()>step*1.25 || b.height()>100*density)break
- if(b.height()>bounds.height()) {bounds.top=b.top; bounds.bottom=b.bottom}
- parent=parent.parent
+ var candidate:AccessibilityNodeInfo?=nodes[0]
+ var found=false
+ while(candidate!=null){
+ val node=candidate
+ val box=Rect().apply{node.getBoundsInScreen(this)}
+ if(node.isClickable && box.contains(rects[0]) && box.right<=rects[1].left+2 && box.height() in (36*density).toInt()..(90*density).toInt() && screen.contains(box)){
+ bounds.set(box);found=true;break
  }
- if(bounds.height()<40*density){bounds.top=(rects[0].bottom-58*density).toInt().coerceAtLeast(screen.top);bounds.bottom=(rects[0].bottom+5*density).toInt().coerceAtMost(screen.bottom)}
+ candidate=node.parent
+ }
+ if(!found){clear();return}
  if(panel!=null && lastBounds==bounds && lastMode==mode)return
  clear()
  val dark=(resources.configuration.uiMode and 48)==32
  val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt())}
  val label=if(mode=="money")"Деньги" else "Контакты"
- view.addView(TextView(this).apply{text=label; gravity=Gravity.CENTER; textSize=12f; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
+ view.addView(TextView(this).apply{text=label; gravity=Gravity.CENTER; textSize=12f; val pkg=root.packageName.toString(); val iconName=if(mode=="money")"settings_wallet" else "msg_contacts"; runCatching{val res=packageManager.getResourcesForApplication(pkg);val id=res.getIdentifier(iconName,"drawable",pkg);if(id!=0){val icon=res.getDrawable(id,null).mutate();val size=(24*density).toInt();icon.setBounds(0,0,size,size);icon.setTint(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt());setCompoundDrawables(null,icon,null,null);compoundDrawablePadding=(2*density).toInt()}}; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
  val current=rootInActiveWindow
  if(current?.packageName?.toString() in packages){
  val target=if(mode=="money")setOf("Деньги","Money") else setOf("Контакты","Contacts")
