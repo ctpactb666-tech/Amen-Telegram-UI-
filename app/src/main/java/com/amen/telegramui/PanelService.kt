@@ -41,16 +41,16 @@ class PanelService: AccessibilityService() {
  val density=resources.displayMetrics.density
  val bounds=Rect(rects.first()); rects.drop(1).forEach{bounds.union(it)}
  bounds.left=screen.left+(12*density).toInt(); bounds.right=screen.right-(12*density).toInt()
- bounds.top=(bounds.top-36*density).toInt().coerceAtLeast(screen.top); bounds.bottom=(bounds.bottom+8*density).toInt().coerceAtMost(screen.bottom)
+ bounds.top=(bounds.top-72*density).toInt().coerceAtLeast(screen.top); bounds.bottom=(bounds.bottom+8*density).toInt().coerceAtMost(screen.bottom)
  if(panel!=null && lastBounds==bounds)return
  clear()
  val dark=(resources.configuration.uiMode and 48)==32
- val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; setBackgroundColor(if(dark) 0xff202124.toInt() else 0xfff5f5f5.toInt())}
- for(i in 1..3){view.addView(Button(this).apply{text=names[i].first(); isAllCaps=false; setOnClickListener{
+ val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=android.graphics.drawable.GradientDrawable().apply{setColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt()); cornerRadius=28*density}; elevation=4*density}
+ for(i in 1..3){view.addView(TextView(this).apply{text=listOf("","●","⚙","◉")[i]+"\n"+names[i].first(); gravity=Gravity.CENTER; textSize=14f; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
  val current=rootInActiveWindow
  if(current?.packageName?.toString() in packages){val node=find(current!!,names[i]); var target=node; while(target!=null && !target.isClickable)target=target.parent; target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)}
  }},LinearLayout.LayoutParams(0,-1,1f))}
- val params=WindowManager.LayoutParams(bounds.width(),bounds.height(),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT; x=bounds.left;y=bounds.top}
+ val params=WindowManager.LayoutParams(bounds.width(),bounds.height(),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT; flags=flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN; x=bounds.left;y=bounds.top}
  runCatching{wm.addView(view,params)}.onSuccess{panel=view;lastBounds=Rect(bounds)}
  }
 }
