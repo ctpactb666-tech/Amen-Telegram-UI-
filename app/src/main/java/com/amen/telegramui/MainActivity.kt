@@ -35,11 +35,13 @@ class MainActivity: Activity() {
  val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or (if(android.os.Build.VERSION.SDK_INT>=28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES))
  out.appendLine("Package: "+pkg).appendLine("Version: "+info.versionName+" / "+(if(android.os.Build.VERSION.SDK_INT>=28) info.longVersionCode else info.versionCode.toLong()))
  (if(android.os.Build.VERSION.SDK_INT>=28) info.signingInfo?.apkContentsSigners else info.signatures)?.forEach{sig->out.appendLine("SHA256: "+java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){ "%02x".format(it.toInt() and 255) })}
+ val intents=listOf(Intent(Intent.ACTION_VIEW,Uri.parse("tg://settings")),Intent(Intent.ACTION_VIEW,Uri.parse("tg://contacts")))
+ intents.forEach{intent->intent.setPackage(pkg);out.appendLine("Intent "+intent.data+": "+(packageManager.resolveActivity(intent,0)?.activityInfo?.name ?: "not resolved"))}
  info.activities?.forEach{a->out.appendLine("Activity: "+a.name+" exported="+a.exported+" permission="+a.permission)}
  val app=packageManager.getApplicationInfo(pkg,0)
  for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
  java.util.zip.ZipFile(path).use{zip->
- out.appendLine("APK: "+java.io.File(path).name)
+ out.appendLine("APK: "+java.io.File(path).name+" bytes="+java.io.File(path).length)
  val entries=zip.entries();var count=0
  while(entries.hasMoreElements() && count<300){val n=entries.nextElement().name
  if(n.startsWith("res/") && listOf("news","contact","money","wallet","tab_").any{n.contains(it,true)}){out.appendLine(n);count++}}
@@ -47,6 +49,7 @@ class MainActivity: Activity() {
  }
  }catch(e:Exception){out.appendLine(pkg+": "+e.javaClass.simpleName)}
  }
+ out.appendLine("Device display: "+resources.displayMetrics.widthPixels+"x"+resources.displayMetrics.heightPixels+" density="+resources.displayMetrics.density)
  out.appendLine("UI: "+p.getString("scan_result","Нет снимка. Запустите сканирование панели и вернитесь."))
  runOnUiThread{report.text=out.toString()}
  }.start()
@@ -60,7 +63,7 @@ class MainActivity: Activity() {
  val component=ComponentName(this,PanelService::class.java)
  val enabled=Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(":").any{ComponentName.unflattenFromString(it)==component}
  val battery=getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
- label("Amen Telegram UI 0.1.5")
+ label("Amen Telegram UI "+packageManager.getPackageInfo(packageName,0).versionName)
  label(if(p.getBoolean("setup_done",false)) "Настройки" else "Первоначальная настройка")
  label("1. Специальные возможности: "+if(enabled)"Включены" else "Не включены")
  button("Открыть специальные возможности"){open(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
