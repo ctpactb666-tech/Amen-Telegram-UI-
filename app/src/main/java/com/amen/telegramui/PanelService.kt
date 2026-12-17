@@ -13,6 +13,9 @@ class PanelService: AccessibilityService() {
  private val handler=Handler(Looper.getMainLooper())
  private var panel: LinearLayout?=null
  private var lastBounds: Rect?=null
+ private var lastMode=""
+ private var pendingUntil=0L
+ private var pending=""
  private val wm get()=getSystemService(Context.WINDOW_SERVICE) as WindowManager
  private val packages=setOf("org.telegram.messenger","org.telegram.messenger.web")
  private val names=listOf(setOf("Новости","News"),setOf("Чаты","Chats"),setOf("Настройки","Settings"),setOf("Профиль","Profile"))
@@ -29,28 +32,51 @@ class PanelService: AccessibilityService() {
  for(i in 0 until n.childCount) n.getChild(i)?.let{q.add(it)}
  }; return null
  }
+ private fun click(n:AccessibilityNodeInfo?):Boolean { var t=n; while(t!=null && !t.isClickable)t=t.parent; return t?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true }
  private fun refresh(){
  if(!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("enabled",false)){clear();return}
  val root=rootInActiveWindow ?: run {clear();return}
  if(root.packageName?.toString() !in packages){clear();return}
+ if(pending.isNotEmpty()){
+ if(android.os.SystemClock.uptimeMillis()>pendingUntil){pending=""; Toast.makeText(this,"Раздел не найден",Toast.LENGTH_SHORT).show()}
+ else { val labels=if(pending=="money")setOf("Деньги","Money") else setOf("Контакты","Contacts"); if(click(find(root,labels)))pending=""; clear(); return }
+ }
+ val mode=getSharedPreferences("ui",MODE_PRIVATE).getString("mode","money") ?: "money"
+ if(mode=="original"){clear();return}
  val nodes=names.map { find(root,it) }
  if(nodes.any{it==null}){clear();return}
  val rects=nodes.map { Rect().apply{it!!.getBoundsInScreen(this)} }
  val screen=Rect().apply{root.getBoundsInScreen(this)}
  if(rects.any{it.isEmpty || it.centerY()<screen.top+screen.height()*0.7} || rects.zipWithNext().any{(a,b)->a.centerX()>=b.centerX()} || rects.any{kotlin.math.abs(it.centerY()-rects[0].centerY())>48}){clear();return}
  val density=resources.displayMetrics.density
- val bounds=Rect(rects.first()); rects.drop(1).forEach{bounds.union(it)}
- bounds.left=screen.left+(12*density).toInt(); bounds.right=screen.right-(12*density).toInt()
- bounds.top=(bounds.top-72*density).toInt().coerceAtLeast(screen.top); bounds.bottom=(bounds.bottom+8*density).toInt().coerceAtMost(screen.bottom)
- if(panel!=null && lastBounds==bounds)return
+ val bounds=Rect(rects.first())
+ val step=rects[1].centerX()-rects[0].centerX()
+ bounds.left=(rects[0].centerX()-step/2).coerceAtLeast(screen.left)
+ bounds.right=(rects[0].centerX()+step/2).coerceAtMost(screen.right)
+ val first=nodes[0]!!
+ var parent=first.parent
+ while(parent!=null){val b=Rect().apply{parent!!.getBoundsInScreen(this)}
+ if(b.width()>step*1.25 || b.height()>100*density)break
+ if(b.height()>bounds.height()) {bounds.top=b.top; bounds.bottom=b.bottom}
+ parent=parent.parent
+ }
+ if(bounds.height()<40*density){bounds.top=(rects[0].bottom-58*density).toInt().coerceAtLeast(screen.top);bounds.bottom=(rects[0].bottom+5*density).toInt().coerceAtMost(screen.bottom)}
+ if(panel!=null && lastBounds==bounds && lastMode==mode)return
  clear()
  val dark=(resources.configuration.uiMode and 48)==32
- val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=android.graphics.drawable.GradientDrawable().apply{setColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt()); cornerRadius=28*density}; elevation=4*density}
- for(i in 1..3){view.addView(TextView(this).apply{text=listOf("","●","⚙","◉")[i]+"\n"+names[i].first(); gravity=Gravity.CENTER; textSize=14f; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
+ val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt())}
+ val label=if(mode=="money")"Деньги" else "Контакты"
+ view.addView(TextView(this).apply{text=label; gravity=Gravity.CENTER; textSize=12f; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
  val current=rootInActiveWindow
- if(current?.packageName?.toString() in packages){val node=find(current!!,names[i]); var target=node; while(target!=null && !target.isClickable)target=target.parent; target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)}
- }},LinearLayout.LayoutParams(0,-1,1f))}
+ if(current?.packageName?.toString() in packages){
+ val target=if(mode=="money")setOf("Деньги","Money") else setOf("Контакты","Contacts")
+ if(!click(find(current!!,target))){
+ if(click(find(current,names[2]))){pending=mode;pendingUntil=android.os.SystemClock.uptimeMillis()+3500;clear()}
+ else Toast.makeText(this@PanelService,"Раздел не найден",Toast.LENGTH_SHORT).show()
+ }
+ }
+ };setOnLongClickListener{startActivity(android.content.Intent(this@PanelService,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));true}},LinearLayout.LayoutParams(-1,-1))
  val params=WindowManager.LayoutParams(bounds.width(),bounds.height(),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT; flags=flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN; x=bounds.left;y=bounds.top}
- runCatching{wm.addView(view,params)}.onSuccess{panel=view;lastBounds=Rect(bounds)}
+ runCatching{wm.addView(view,params)}.onSuccess{panel=view;lastBounds=Rect(bounds);lastMode=mode}
  }
 }
