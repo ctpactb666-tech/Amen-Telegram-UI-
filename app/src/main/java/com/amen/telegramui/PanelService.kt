@@ -93,9 +93,9 @@ class PanelService: AccessibilityService() {
  if(panel!=null && lastBounds==bounds && lastMode==mode)return
  clear()
  val dark=(resources.configuration.uiMode and 48)==32
- val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt())}
+ val view=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; background=android.graphics.drawable.GradientDrawable().apply{setColor(if(dark) 0xff202124.toInt() else 0xffffffff.toInt());val radius=22*density;cornerRadii=floatArrayOf(radius,radius,0f,0f,0f,0f,radius,radius)}}
  val label=if(mode=="money")"Деньги" else "Контакты"
- view.addView(TextView(this).apply{text=label; gravity=Gravity.CENTER; textSize=12f; val pkg=root.packageName.toString(); val iconName=if(mode=="money")"settings_wallet" else "msg_contacts"; runCatching{val res=packageManager.getResourcesForApplication(pkg);val id=res.getIdentifier(iconName,"drawable",pkg);if(id!=0){val icon=res.getDrawable(id,null).mutate();val size=(24*density).toInt();icon.setBounds(0,0,size,size);icon.setTint(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt());setCompoundDrawables(null,icon,null,null);compoundDrawablePadding=(2*density).toInt()}}; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
+ view.addView(TextView(this).apply{text=label; gravity=Gravity.CENTER; textSize=12f; includeFontPadding=false; val pkg=root.packageName.toString(); val iconName=if(mode=="money")"settings_wallet" else "msg_contacts"; runCatching{val res=packageManager.getResourcesForApplication(pkg);val id=res.getIdentifier(iconName,"drawable",pkg);if(id!=0){val icon=res.getDrawable(id,null).mutate();val size=(24*density).toInt();icon.setBounds(0,0,size,size);icon.setTint(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt());setCompoundDrawables(null,icon,null,null);compoundDrawablePadding=(3*density).toInt()}}; setTextColor(if(dark) 0xffeeeeee.toInt() else 0xff333333.toInt()); setOnClickListener{
  val current=rootInActiveWindow
  if(current?.packageName?.toString() in packages){
  val target=if(mode=="money")setOf("Деньги","Money") else setOf("Контакты","Contacts")
