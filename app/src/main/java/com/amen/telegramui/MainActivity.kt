@@ -31,7 +31,7 @@ class MainActivity: Activity() {
  header(layout,"Прямые переходы")
  layout.addView(TextView(this).apply{text="Наложение отключено. Для восстановления включите замену вкладки в настройках панели."})
  layout.addView(TextView(this).apply{text="Экспериментальные ссылки. После каждого запуска проверьте, какой экран реально открылся, и вернитесь сюда."})
- for((title,uri) in listOf("Настройки" to "tg://settings","Контакты" to "tg://contacts","Деньги (гипотеза)" to "tg://settings/wallet")){
+ for((title,uri) in listOf("Настройки" to "tg://settings","Контакты" to "tg://contacts","Деньги" to "tg://ton")){
  layout.addView(Button(this).apply{text=title;setOnClickListener{
  val intent=Intent(Intent.ACTION_VIEW,Uri.parse(uri)).setComponent(ComponentName("org.telegram.messenger","org.telegram.ui.LaunchActivity"))
  p.edit().putString("last_intent_test",uri).apply()
