@@ -19,11 +19,19 @@ class PanelService: AccessibilityService() {
  private val wm get()=getSystemService(Context.WINDOW_SERVICE) as WindowManager
  private val packages=setOf("org.telegram.messenger","org.telegram.messenger.web")
  private val names=listOf(setOf("Новости","News"),setOf("Чаты","Chats"),setOf("Настройки","Settings"),setOf("Профиль","Profile"))
- private val tick=object:Runnable { override fun run(){ refresh(); handler.postDelayed(this,350) } }
- override fun onServiceConnected(){ handler.post(tick) }
- override fun onAccessibilityEvent(event:AccessibilityEvent?){ if(event?.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.packageName?.toString() !in packages && event.packageName?.toString()!=packageName) clear() }
+ private val tick=object:Runnable { override fun run(){ refresh(); handler.postDelayed(this,1000) } }
+ private val immediate=Runnable { refresh() }
+ override fun onServiceConnected(){ handler.removeCallbacks(tick); handler.post(tick) }
+ override fun onAccessibilityEvent(event:AccessibilityEvent?){
+ val pkg=event?.packageName?.toString()
+ if(event?.eventType==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in packages && pkg!=packageName) clear()
+ if(pkg in packages || event?.eventType==AccessibilityEvent.TYPE_WINDOWS_CHANGED){
+ if(!handler.hasCallbacksCompat(immediate)){handler.post(immediate)}
+ }
+ }
+ private fun Handler.hasCallbacksCompat(r:Runnable):Boolean = if(android.os.Build.VERSION.SDK_INT>=29) hasCallbacks(r) else false
  override fun onInterrupt(){ clear() }
- override fun onDestroy(){ handler.removeCallbacks(tick); clear(); super.onDestroy() }
+ override fun onDestroy(){ handler.removeCallbacks(tick); handler.removeCallbacks(immediate); clear(); super.onDestroy() }
  private fun clear(){ panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel=null; lastBounds=null }
  private fun find(root:AccessibilityNodeInfo, labels:Set<String>):AccessibilityNodeInfo? {
  val q=java.util.ArrayDeque<AccessibilityNodeInfo>(); q.add(root); var count=0
