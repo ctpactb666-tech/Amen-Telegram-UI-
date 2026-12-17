@@ -2,24 +2,49 @@ package com.amen.telegramui
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
+import android.content.ComponentName
+import android.os.PowerManager
+import android.net.Uri
 import android.provider.Settings
 import android.widget.*
 class MainActivity: Activity() {
- override fun onCreate(savedInstanceState: Bundle?) {
- super.onCreate(savedInstanceState)
- val p = getSharedPreferences("ui", MODE_PRIVATE)
- val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32,80,32,32) }
- layout.addView(TextView(this).apply { text="Amen Telegram UI 0.1.3\nЭкспериментальная замена панели. Не изменяет Telegram."; textSize=22f })
- layout.addView(Switch(this).apply { text="Скрывать новости"; isChecked=p.getBoolean("enabled",false); setOnCheckedChangeListener { _,v -> p.edit().putBoolean("enabled",v).apply() } })
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState) }
+ override fun onResume(){ super.onResume(); render() }
+ private fun open(action:String, data:Uri?=null){
+ try { startActivity(Intent(action).apply{if(data!=null)this.data=data}) }
+ catch(e:Exception){ startActivity(Intent(Settings.ACTION_SETTINGS)) }
+ }
+ private fun render(){
+ val p=getSharedPreferences("ui",MODE_PRIVATE)
+ val layout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32)}
+ val scroll=ScrollView(this).apply{addView(layout)}
+ fun label(t:String){layout.addView(TextView(this).apply{text=t;textSize=16f})}
+ fun button(t:String, action:()->Unit){layout.addView(Button(this).apply{text=t;setOnClickListener{action()}})}
+ val component=ComponentName(this,PanelService::class.java)
+ val enabled=Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(":").any{ComponentName.unflattenFromString(it)==component}
+ val battery=getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+ label("Amen Telegram UI 0.1.4")
+ label(if(p.getBoolean("setup_done",false)) "Настройки" else "Первоначальная настройка")
+ label("1. Специальные возможности: "+if(enabled)"Включены" else "Не включены")
+ button("Открыть специальные возможности"){open(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+ label("2. Оптимизация батареи: "+if(battery)"Исключено из оптимизации" else "Проверьте ограничения")
+ button("Открыть настройки батареи"){open(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
+ button("Открыть настройки приложения"){open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName))}
+ label("3. Samsung: Батарея → Ограничения фонового использования → Никогда не спящие приложения. Добавьте Amen Telegram UI. Этот список нельзя проверить автоматически.")
+ button("Открыть настройки телефона"){open(Settings.ACTION_SETTINGS)}
+ layout.addView(CheckBox(this).apply{text="Проверил ограничения фоновой работы";isChecked=p.getBoolean("background_checked",false);setOnCheckedChangeListener{_,v->p.edit().putBoolean("background_checked",v).apply()}})
+ label("4. Выберите замену новостей")
  val modes=listOf("money","contacts","original")
  val group=RadioGroup(this)
- listOf("Деньги","Контакты","Оригинал").forEachIndexed { i,label -> group.addView(RadioButton(this).apply{id=100+i;text=label}) }
+ listOf("Деньги","Контакты","Оригинал").forEachIndexed{i,t->group.addView(RadioButton(this).apply{id=100+i;text=t})}
  group.check(100+modes.indexOf(p.getString("mode","money")).coerceAtLeast(0))
- group.setOnCheckedChangeListener { _,id -> if(id in 100..102)p.edit().putString("mode",modes[id-100]).apply() }
+ group.setOnCheckedChangeListener{_,id->if(id in 100..102)p.edit().putString("mode",modes[id-100]).apply()}
  layout.addView(group)
- layout.addView(Button(this).apply { text="Настройки специальных возможностей"; setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
- layout.addView(Button(this).apply { text="Настройки батареи"; setOnClickListener { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } })
- layout.addView(TextView(this).apply { text="После включения службы Android восстанавливает её после перезагрузки. На Samsung при необходимости исключите приложение из спящих приложений и установите режим батареи «Без ограничений»." })
- setContentView(layout)
+ layout.addView(Switch(this).apply{text="Включить замену вкладки";isChecked=p.getBoolean("enabled",false);setOnCheckedChangeListener{_,v->p.edit().putBoolean("enabled",v).apply()}})
+ button("Завершить настройку"){
+ if(!enabled){Toast.makeText(this,"Сначала включите службу",Toast.LENGTH_LONG).show();return@button}
+ p.edit().putBoolean("setup_done",true).putBoolean("enabled",true).apply();render()
+ }
+ setContentView(scroll)
  }
 }
