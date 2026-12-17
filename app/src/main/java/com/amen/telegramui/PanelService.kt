@@ -14,6 +14,7 @@ class PanelService: AccessibilityService() {
  private var panel: LinearLayout?=null
  private var lastBounds: Rect?=null
  private var lastMode=""
+ private var quickMenu:PopupMenu?=null
  private var pendingUntil=0L
  private var pending=""
  private val wm get()=getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -32,7 +33,7 @@ class PanelService: AccessibilityService() {
  private fun Handler.hasCallbacksCompat(r:Runnable):Boolean = if(android.os.Build.VERSION.SDK_INT>=29) hasCallbacks(r) else false
  override fun onInterrupt(){ clear() }
  override fun onDestroy(){ handler.removeCallbacks(tick); handler.removeCallbacks(immediate); clear(); super.onDestroy() }
- private fun clear(){ panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel=null; lastBounds=null }
+ private fun clear(){ quickMenu?.dismiss();quickMenu=null;panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel=null; lastBounds=null }
  private fun find(root:AccessibilityNodeInfo, labels:Set<String>):AccessibilityNodeInfo? {
  val q=java.util.ArrayDeque<AccessibilityNodeInfo>(); q.add(root); var count=0
  while(q.isNotEmpty() && count++<1500){ val n=q.removeFirst()
@@ -103,7 +104,20 @@ class PanelService: AccessibilityService() {
  else Toast.makeText(this@PanelService,"Раздел не найден",Toast.LENGTH_SHORT).show()
  }
  }
- };setOnLongClickListener{startActivity(android.content.Intent(this@PanelService,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));true}},LinearLayout.LayoutParams(-1,-1))
+ };setOnLongClickListener{anchor->
+ quickMenu?.dismiss()
+ val popup=PopupMenu(this@PanelService,anchor)
+ listOf("Деньги","Контакты","Оригинальные новости","Настройки").forEachIndexed{i,t->popup.menu.add(0,i,i,t)}
+ popup.setOnMenuItemClickListener{item->
+ if(item.itemId==3){startActivity(android.content.Intent(this@PanelService,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}
+ else {getSharedPreferences("ui",MODE_PRIVATE).edit().putString("mode",listOf("money","contacts","original")[item.itemId]).apply();handler.post{refresh()}}
+ true
+ }
+ popup.setOnDismissListener{if(quickMenu===popup)quickMenu=null}
+ quickMenu=popup
+ runCatching{popup.show()}.onFailure{quickMenu=null;startActivity(android.content.Intent(this@PanelService,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}
+ true
+ }},LinearLayout.LayoutParams(-1,-1))
  val params=WindowManager.LayoutParams(bounds.width(),bounds.height(),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.TOP or Gravity.LEFT; flags=flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN; x=bounds.left;y=bounds.top}
  runCatching{wm.addView(view,params)}.onSuccess{panel=view;lastBounds=Rect(bounds);lastMode=mode}
  }
