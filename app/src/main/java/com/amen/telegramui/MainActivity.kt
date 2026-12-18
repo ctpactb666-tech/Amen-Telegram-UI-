@@ -69,13 +69,21 @@ class MainActivity: Activity() {
  val out=StringBuilder()
  for(pkg in listOf("org.telegram.messenger","org.telegram.messenger.web")){
  try{
- val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or (if(android.os.Build.VERSION.SDK_INT>=28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES))
+ val info=packageManager.getPackageInfo(pkg,android.content.pm.PackageManager.GET_ACTIVITIES or android.content.pm.PackageManager.GET_SERVICES or android.content.pm.PackageManager.GET_RECEIVERS or android.content.pm.PackageManager.GET_PROVIDERS or (if(android.os.Build.VERSION.SDK_INT>=28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else android.content.pm.PackageManager.GET_SIGNATURES))
  out.appendLine("Package: "+pkg).appendLine("Version: "+info.versionName+" / "+(if(android.os.Build.VERSION.SDK_INT>=28) info.longVersionCode else info.versionCode.toLong()))
  (if(android.os.Build.VERSION.SDK_INT>=28) info.signingInfo?.apkContentsSigners else info.signatures)?.forEach{sig->out.appendLine("SHA256: "+java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){ "%02x".format(it.toInt() and 255) })}
  val intents=listOf(Intent(Intent.ACTION_VIEW,Uri.parse("tg://settings")),Intent(Intent.ACTION_VIEW,Uri.parse("tg://contacts")))
  intents.forEach{intent->intent.setPackage(pkg);out.appendLine("Intent "+intent.data+": "+(packageManager.resolveActivity(intent,0)?.activityInfo?.name ?: "not resolved"))}
  info.activities?.forEach{a->out.appendLine("Activity: "+a.name+" exported="+a.exported+" permission="+a.permission)}
+ info.services?.forEach{a->out.appendLine("Service: "+a.name+" exported="+a.exported+" permission="+a.permission)}
+ info.receivers?.forEach{a->out.appendLine("Receiver: "+a.name+" exported="+a.exported+" permission="+a.permission)}
+ info.providers?.forEach{a->out.appendLine("Provider: "+a.name+" exported="+a.exported+" readPermission="+a.readPermission+" writePermission="+a.writePermission)}
  val res=packageManager.getResourcesForApplication(pkg)
+ out.appendLine("Settings string candidates:")
+ for(name in listOf("DebugMenu","SettingsExperimental","HeaderSettings","CompactMode","NewsSettings","HideNewsTab","DisableNews","ShowNewsTab","HideCallsTab")){
+ val id=res.getIdentifier(name,"string",pkg)
+ if(id!=0)out.appendLine(res.getResourceName(id)+" = "+res.getString(id))
+ }
  out.appendLine("Named drawable candidates:")
  for(name in listOf("menu_contacts","menu_wallet","menu_money","menu_calls","menu_saved","tabs_news","tabs_contacts","tab_news","tab_contacts","msg_contacts","msg_wallet","msg_money","msg_calls","msg_saved","menu_news")){
  for(type in listOf("drawable","mipmap","raw")){
@@ -87,6 +95,10 @@ class MainActivity: Activity() {
  for(path in listOf(app.sourceDir)+app.splitSourceDirs.orEmpty()){
  java.util.zip.ZipFile(path).use{zip->
  out.appendLine("APK: "+java.io.File(path).name+" bytes="+java.io.File(path).length())
+ val digest=java.security.MessageDigest.getInstance("SHA-256")
+ java.io.File(path).inputStream().use{stream->val buffer=ByteArray(65536);while(true){val n=stream.read(buffer);if(n<0)break;digest.update(buffer,0,n)}}
+ out.appendLine("APK SHA256: "+digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)})
+ out.appendLine("ZIP entries: "+zip.size())
  val entries=zip.entries();var count=0
  while(entries.hasMoreElements() && count<300){val n=entries.nextElement().name
  if(n.startsWith("res/") && listOf("news","contact","money","wallet","tab_").any{n.contains(it,true)}){out.appendLine(n);count++}}
